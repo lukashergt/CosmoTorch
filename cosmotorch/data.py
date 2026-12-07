@@ -20,11 +20,11 @@ def load_dataset(
 
     with np.load(directory / f"{prefix}_logpower.npz") as file:
         modes = file['modes']
-        features = file['features']
+        targets = file['features']
 
     dataset = TensorDataset(
         torch.as_tensor(params, dtype=dtype),
-        torch.as_tensor(features, dtype=dtype),
+        torch.as_tensor(targets, dtype=dtype),
     )
 
     return dataset, modes

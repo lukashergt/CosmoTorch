@@ -3,14 +3,19 @@ from torch import nn
 
 class MultiLayerPerceptron(nn.Module):
 
-    def __init__(self, n_inputs: int, n_output: int, n_hidden: int = 128):
+    def __init__(
+            self,
+            input_width: int,
+            output_width: int,
+            hidden_width: int,
+    ):
         super().__init__()
         self.layers = nn.Sequential(
-            nn.Linear(n_inputs, n_hidden),
+            nn.Linear(input_width, hidden_width),
             nn.ReLU(),
-            nn.Linear(n_hidden, n_hidden),
+            nn.Linear(hidden_width, hidden_width),
             nn.ReLU(),
-            nn.Linear(n_hidden, n_output),
+            nn.Linear(hidden_width, output_width),
         )
 
     def forward(self, x):
