@@ -7,25 +7,32 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, TensorDataset, random_split
 
+from .preprocessing import ArchiveFormat
+
 
 def load_dataset(
         directory: str | Path,
         prefix: str,
         *,
+        archive_format: ArchiveFormat = "log10",
         dtype: torch.dtype = torch.float32,
 ) -> tuple[TensorDataset, np.ndarray]:
     """Load paired NPZ archives and return the dataset and mode grid.
 
     Read parameter columns in archive order from ``{prefix}_params.npz`` and
-    read ``features`` and ``modes`` from ``{prefix}_logpower.npz``. Each dataset
-    item contains the unscaled inputs and targets for one sample.
+    read ``features`` and ``modes`` from ``{prefix}_logpower.npz`` for log10
+    targets or ``{prefix}_power.npz`` for linear targets. Each dataset item
+    contains the unscaled inputs and targets for one sample.
     """
+    if archive_format not in ("log10", "linear"):
+        raise ValueError("archive_format must be 'linear' or 'log10'.")
     directory = Path(directory)
+    suffix = "logpower" if archive_format == "log10" else "power"
 
     with np.load(directory / f"{prefix}_params.npz") as file:
         params = np.column_stack([file[name] for name in file.keys()])
 
-    with np.load(directory / f"{prefix}_logpower.npz") as file:
+    with np.load(directory / f"{prefix}_{suffix}.npz") as file:
         modes = file['modes']
         targets = file['features']
 
@@ -49,6 +56,7 @@ def make_dataloader(
         *,
         batch_size: int,
         shuffle: bool = False,
+        archive_format: ArchiveFormat = "log10",
         dtype: torch.dtype = torch.float32,
 ) -> tuple[DataLoader, np.ndarray]:
     """Return a loader over the full dataset, along with its mode grid.
@@ -56,7 +64,7 @@ def make_dataloader(
     The loader supplies unscaled inputs and targets. With shuffling
     disabled, it follows archive row order.
     """
-    dataset, modes = load_dataset(directory, prefix, dtype=dtype)
+    dataset, modes = load_dataset(directory, prefix, archive_format=archive_format, dtype=dtype)
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=shuffle)
     return loader, modes
 
@@ -68,6 +76,7 @@ def make_training_loaders(
         batch_size: int,
         validation_fraction: float,
         split_seed: int = 42,
+        archive_format: ArchiveFormat = "log10",
         dtype: torch.dtype = torch.float32,
 ) -> tuple[DataLoader, DataLoader, np.ndarray]:
     """Return training and validation loaders and their shared mode grid.
@@ -81,7 +90,7 @@ def make_training_loaders(
         raise ValueError("validation_fraction must be between 0 and 1.")
 
     training_fraction = 1 - validation_fraction
-    dataset, modes = load_dataset(directory, prefix, dtype=dtype)
+    dataset, modes = load_dataset(directory, prefix, archive_format=archive_format, dtype=dtype)
     generator = torch.Generator().manual_seed(split_seed)
     trn_dataset, val_dataset = random_split(
         dataset,
