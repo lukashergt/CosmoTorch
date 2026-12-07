@@ -1,3 +1,5 @@
+"""Load paired NumPy archives and build PyTorch data loaders."""
+
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +14,12 @@ def load_dataset(
         *,
         dtype: torch.dtype = torch.float32,
 ) -> tuple[TensorDataset, np.ndarray]:
+    """Load paired NPZ archives and return the dataset and mode grid.
 
+    Read parameter columns in archive order from ``{prefix}_params.npz`` and
+    read ``features`` and ``modes`` from ``{prefix}_logpower.npz``. Each dataset
+    item contains the unscaled inputs and targets for one sample.
+    """
     directory = Path(directory)
 
     with np.load(directory / f"{prefix}_params.npz") as file:
@@ -44,6 +51,11 @@ def make_dataloader(
         shuffle: bool = False,
         dtype: torch.dtype = torch.float32,
 ) -> tuple[DataLoader, np.ndarray]:
+    """Return a loader over the full dataset, along with its mode grid.
+
+    The loader supplies unscaled inputs and targets. With shuffling
+    disabled, it follows archive row order.
+    """
     dataset, modes = load_dataset(directory, prefix, dtype=dtype)
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=shuffle)
     return loader, modes
@@ -58,7 +70,13 @@ def make_training_loaders(
         split_seed: int = 42,
         dtype: torch.dtype = torch.float32,
 ) -> tuple[DataLoader, DataLoader, np.ndarray]:
-    """Split one cube reproducibly and return its training and validation loaders."""
+    """Return training and validation loaders and their shared mode grid.
+
+    Split one dataset into non-overlapping subsets using the validation
+    fraction and seed. Both loaders supply unscaled inputs and targets.
+    The training loader shuffles its subset, and the validation loader
+    follows a fixed order.
+    """
     if not 0 < validation_fraction < 1:
         raise ValueError("validation_fraction must be between 0 and 1.")
 
