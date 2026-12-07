@@ -22,6 +22,12 @@ def load_dataset(
         modes = file['modes']
         targets = file['features']
 
+    if modes.ndim != 1:
+        raise ValueError(f"Expected a 1D mode grid, got shape {modes.shape}.")
+    if targets.ndim != 2 or targets.shape[1] != modes.size:
+        raise ValueError(f"Expected a 2D target array with {modes.size}"
+                         f"columns, one per mode. Got shape {targets.shape}.")
+
     dataset = TensorDataset(
         torch.as_tensor(params, dtype=dtype),
         torch.as_tensor(targets, dtype=dtype),

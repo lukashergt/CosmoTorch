@@ -84,13 +84,17 @@ def train_one_epoch(
     network.train()  # Switch to training mode.
     loss_sum = 0.0
     n_samples = 0
+
     for inp, tgt in training_loader:
+        optimizer.zero_grad()
         inp_scaled = input_scaler(inp.to(device))
         tgt_scaled = target_scaler(tgt.to(device))
+        prediction = network(inp_scaled)
+        if prediction.shape != tgt_scaled.shape:
+            raise ValueError(f"Prediction shape {tuple(prediction.shape)} must"
+                             f"match target shape {tuple(tgt_scaled.shape)}.")
 
-        optimizer.zero_grad()
-        predictions = network(inp_scaled)
-        batch_loss = loss_func(predictions, tgt_scaled)
+        batch_loss = loss_func(prediction, tgt_scaled)
         batch_loss.backward()
         optimizer.step()
 
