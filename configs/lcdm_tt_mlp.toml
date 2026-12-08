@@ -1,0 +1,25 @@
+[data]
+prefix = "LHC2e5__LCDM__TT"
+archive_format = "log10"
+training_format = "log10"
+T_cmb_microkelvin = 2.7255e6
+
+[network]
+architecture = "mlp"
+hidden_width = 128
+
+[optimizer]
+name = "adam"
+learning_rate = 0.001
+
+[loss]
+name = "mse"
+
+[training]
+batch_size = 100
+validation_fraction = 0.1
+split_seed = 42
+seed = 42
+n_epochs = 100
+summary_interval = 10
+checkpoint_interval = 10
