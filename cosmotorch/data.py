@@ -122,7 +122,8 @@ def prepare_training_data_(
 
     inp, tgt = dataset.tensors
 
-    # Use the training samples to standardize both splits.
+    # Transform archive targets to training formt, e.g. using log10 or asinh.
+    # Then use training samples to standardize both splits
     trn_indices = torch.as_tensor(trn_dataset.indices, dtype=torch.long)
     inp_transform = DataTransform()  # no factor or log applied to input params
     tgt_transform = DataTransform(

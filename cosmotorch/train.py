@@ -78,7 +78,6 @@ def train(
     else:
         summary_epochs = range(summary_interval, last_epoch+1, summary_interval)
 
-
     for epoch in range(first_epoch, last_epoch + 1):
         learning_rates = tuple(float(group["lr"]) for group in optimizer.param_groups)
         trn_loss = train_one_epoch(
