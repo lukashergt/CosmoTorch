@@ -124,7 +124,7 @@ def prepare_training_data_(
 
     # Use the training samples to standardize both splits.
     trn_indices = torch.as_tensor(trn_dataset.indices, dtype=torch.long)
-    inp_transform = DataTransform()
+    inp_transform = DataTransform()  # no factor or log applied to input params
     tgt_transform = DataTransform(
         archive_format=archive_format,    # e.g. when stored as log-power
         training_format=training_format,  # e.g. for training on log-power
