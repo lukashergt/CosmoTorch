@@ -117,7 +117,7 @@ def prepare_training_data_(
     tgt_transform = DataTransform(
         archive_format=archive_format,    # e.g. when stored as log-power
         training_format=training_format,  # e.g. for training on log-power
-        target_factor=target_factor,      # e.g. for ell-factor conversion
+        factor=target_factor,             # e.g. for ell-factor conversion
     ).cpu()
     inp_transform.archive_to_training_(inp, training_indices=trn_indices)
     tgt_transform.archive_to_training_(tgt, training_indices=trn_indices)

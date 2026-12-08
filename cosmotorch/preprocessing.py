@@ -17,7 +17,7 @@ class DataTransform(nn.Module):
     For cosmological parameters, the default transform just subtracts
     the training mean and divides by the training standard deviation.
 
-    archive_to_training_() applies target_factor, converts archive values
+    archive_to_training_() applies factor, converts archive values
     to training_format, and standardizes them. For a TT power spectrum,
     this can convert stored log10 C_ell to log10 D_ell before standardization.
     If omitted, training_format matches archive_format.
@@ -30,7 +30,7 @@ class DataTransform(nn.Module):
             training_format: TrainingFormat | None = None,
             mean: Tensor | float = 0.0,
             std: Tensor | float = 1.0,
-            target_factor: Tensor | ArrayLike = 1.0,
+            factor: Tensor | ArrayLike = 1.0,
     ):
         super().__init__()
         if archive_format not in ARCHIVE_FORMATS:
@@ -44,23 +44,23 @@ class DataTransform(nn.Module):
 
         mean = torch.as_tensor(mean).detach().clone()
         std = torch.as_tensor(std).detach().clone()
-        target_factor = torch.as_tensor(target_factor).detach().clone()
+        factor = torch.as_tensor(factor).detach().clone()
 
         if mean.shape != std.shape:
             raise ValueError("mean and std must have the same shape.")
         if not (mean.isfinite() & std.isfinite() & (std > 0)).all():
             raise ValueError("mean must be finite and std must be finite and positive.")
         uses_log10 = "log10" in (archive_format, training_format)
-        valid = target_factor > 0 if uses_log10 else target_factor != 0
-        if not (target_factor.isfinite() & valid).all():
-            raise ValueError("target_factor must be finite and nonzero, and "
+        valid = factor > 0 if uses_log10 else factor != 0
+        if not (factor.isfinite() & valid).all():
+            raise ValueError("`factor` must be finite and nonzero, and "
                              "positive for log10 archive or training formats.")
 
         self.archive_format = archive_format
         self.training_format = training_format
         self.register_buffer("mean", mean)
         self.register_buffer("std", std)
-        self.register_buffer("target_factor", target_factor)
+        self.register_buffer("factor", factor)
 
     @torch.no_grad()
     def _set_mean_std_from_data(self, values: Tensor, training_indices: Tensor) -> None:
@@ -91,12 +91,12 @@ class DataTransform(nn.Module):
         from those samples after conversion from archived to training format.
         Otherwise, use the stored statistics.
         """
-        factor = self.target_factor.to(values)
+        factor = self.factor.to(values)
         uses_log10 = "log10" in (self.archive_format, self.training_format)
         valid = factor > 0 if uses_log10 else factor != 0
         if not (factor.isfinite() & valid).all():
-            raise ValueError("target_factor must be finite and nonzero, "
-                             "and positive when either format is log10.")
+            raise ValueError("`factor` must be finite and nonzero, and "
+                             "positive for log10 archive or training formats.")
 
         # Apply `factor` and transform to training format.
         match self.archive_format, self.training_format:
