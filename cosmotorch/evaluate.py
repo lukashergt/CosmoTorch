@@ -6,15 +6,15 @@ import torch
 from torch import Tensor, nn
 from torch.utils.data import DataLoader
 
-from .preprocessing import StandardScaler
+from .preprocessing import DataTransform
 
 
 @torch.no_grad()
 def evaluate_loss(
         network: nn.Module,
         loader: DataLoader,
-        input_scaler: StandardScaler,
-        target_scaler: StandardScaler,
+        input_scaler: DataTransform,
+        target_scaler: DataTransform,
         *,
         loss_func: Callable[[Tensor, Tensor], Tensor],
         device: str | torch.device = "cpu",

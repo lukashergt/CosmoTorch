@@ -9,7 +9,7 @@ from torch.optim import Optimizer
 from torch.utils.data import DataLoader
 
 from .evaluate import evaluate_loss
-from .preprocessing import StandardScaler
+from .preprocessing import DataTransform
 
 ValidationSummary = Mapping[str, float | Tensor]
 
@@ -42,8 +42,8 @@ def train(
         network: nn.Module,
         training_loader: DataLoader,
         validation_loader: DataLoader,
-        input_scaler: StandardScaler,
-        target_scaler: StandardScaler,
+        input_scaler: DataTransform,
+        target_scaler: DataTransform,
         *,
         optimizer: Optimizer,
         loss_func: Callable[[Tensor, Tensor], Tensor],
@@ -127,8 +127,8 @@ def train(
 def train_one_epoch(
         network: nn.Module,
         training_loader: DataLoader,
-        input_scaler: StandardScaler,
-        target_scaler: StandardScaler,
+        input_scaler: DataTransform,
+        target_scaler: DataTransform,
         *,
         optimizer: Optimizer,
         loss_func: Callable[[Tensor, Tensor], Tensor],
