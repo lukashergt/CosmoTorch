@@ -78,6 +78,22 @@ class DataTransform(nn.Module):
             raise ValueError("Scaling requires a finite mean and a finite, positive std.")
         self.mean, self.std = mean, std
 
+    def standardize_(self, values: Tensor) -> Tensor:
+        """Standardize values in place using the stored mean and std.
+
+        You should pass values in the same format used to compute those
+        statistics.
+        """
+        return values.sub_(self.mean).div_(self.std)
+
+    def standardize(self, values: Tensor) -> Tensor:
+        """Return a new tensor standardized using the stored mean and std.
+
+        You should pass values in the same format used to compute those
+        statistics.
+        """
+        return (values - self.mean) / self.std
+
     @torch.no_grad()
     def archive_to_training_(
             self,
@@ -119,7 +135,7 @@ class DataTransform(nn.Module):
         # Standardize with mean and std.
         if training_indices is not None:
             self._set_mean_std_from_data(values, training_indices)
-        values.sub_(self.mean).div_(self.std)
+        self.standardize_(values)
 
         return values
 
