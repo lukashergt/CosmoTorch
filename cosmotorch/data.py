@@ -16,7 +16,7 @@ from .preprocessing import DataTransform
 
 @dataclass(frozen=True)
 class TrainingData:
-    """Training and validation loaders with the transforms used to prepare their data."""
+    """Training and validation loaders and transforms from data preparation."""
 
     training_loader: DataLoader
     validation_loader: DataLoader
@@ -100,8 +100,9 @@ def prepare_training_data_(
     Use the same archive_format as in load_dataset(). Apply target_factor and
     convert to training_format, which defaults to archive_format.
 
-    Compute the input and target mean and std from the training samples,
-    then apply those statistics to both splits. Call once per loaded dataset.
+    Afterwards, compute the input and target mean and std from the training
+    samples, then apply those statistics to both splits. Call once per loaded
+    dataset.
     """
     if not 0 < validation_fraction < 1:
         raise ValueError("validation_fraction must be between 0 and 1.")

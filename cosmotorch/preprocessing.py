@@ -17,10 +17,11 @@ class DataTransform(nn.Module):
     For cosmological parameters, the default transform just subtracts
     the training mean and divides by the training standard deviation.
 
-    archive_to_training_() applies factor, converts archive values
-    to training_format, and standardizes them. For a TT power spectrum,
-    this can convert stored log10 C_ell to log10 D_ell before standardization.
-    If omitted, training_format matches archive_format.
+    For spectra, `archive_format` describes the stored values.
+    `archive_to_training_` applies `factor`, converts the archive values to
+    `training_format`, and standardizes them. For a TT power spectrum, this can
+    convert stored `log10(C_ell)` to `log10(D_ell)` before standardization.
+    If omitted, `training_format` matches `archive_format`.
     """
 
     def __init__(

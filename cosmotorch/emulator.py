@@ -8,8 +8,9 @@ from .preprocessing import DataTransform
 
 
 class Emulator(nn.Module):
-    """Combine a network with the input and target transforms from training.
-
+    """Predict observables from unscaled inputs.
+    
+    Combine a network with the input and target transforms from training.
     The network is shared with the caller. The emulator keeps its own copies
     of the transforms so their buffers can move independently of the
     transforms returned when preparing the data.
