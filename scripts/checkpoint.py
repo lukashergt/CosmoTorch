@@ -76,6 +76,15 @@ def _transform_state(transform: DataTransform) -> dict:
     }
 
 
+def restore_transform(state: dict) -> DataTransform:
+    """Rebuild a fitted transform from its saved formats and buffers."""
+    return DataTransform(
+        archive_format=state["archive_format"],
+        training_format=state["training_format"],
+        **state["buffers"],
+    )
+
+
 def save_checkpoint(
         output_dir: Path,
         *,

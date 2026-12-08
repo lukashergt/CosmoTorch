@@ -13,13 +13,12 @@ from torch import nn
 
 from cosmotorch.data import load_dataset, prepare_training_data_
 from cosmotorch.evaluate import summarize_errors
-from cosmotorch.networks.multi_layer_perceptron import MultiLayerPerceptron
+from cosmotorch.networks import NETWORKS
 from cosmotorch.train import TrainingHistory, train
 
 from .checkpoint import CHECKPOINT_FILENAME, load_checkpoint, restore_checkpoint, save_checkpoint
 
 
-NETWORKS = {"mlp": MultiLayerPerceptron}
 OPTIMIZERS = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW, "sgd": torch.optim.SGD}
 LOSSES = {"mse": nn.MSELoss, "mae": nn.L1Loss, "huber": nn.HuberLoss}
 

@@ -36,3 +36,13 @@ when extending a run. For example, to continue the smoke run to three epochs:
 ```bash
 python -m scripts.train_emulator --config configs/lcdm_tt_mlp.toml --data-dir /path/to/small/archives --output-dir ~/runs/lcdm_tt_smoke --device cpu --prefix LHC1e4__LCDM__TT --epochs 3 --resume
 ```
+
+## Evaluate a checkpoint on the separate LCDM TT cube
+
+```bash
+python -m scripts.evaluate_emulator --checkpoint ~/runs/lcdm_tt_mlp/checkpoint.pt --data-dir /path/to/test/archives --prefix LHC1e4__LCDM__TT --output ~/runs/lcdm_tt_mlp/test_summary.pt --device cpu
+```
+
+The evaluator uses the fitted transforms in the checkpoint for every sample.
+Load the output with `torch.load(path, map_location="cpu", weights_only=True)`.
+It contains `modes` and a `summary` with the same keys as a validation summary.
