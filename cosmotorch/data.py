@@ -69,23 +69,22 @@ def make_dataloader(
     return loader, modes
 
 
-def make_training_loaders(
+def prepare_training_data_(
         dataset: TensorDataset,
         *,
         batch_size: int,
         validation_fraction: float,
         split_seed: int = 42,
-) -> tuple[DataLoader, DataLoader]:
-    """Split a loaded dataset and return training and validation loaders.
+) -> tuple[DataLoader, DataLoader, DataTransform, DataTransform]:
+    """Split and standardize a dataset in place, then return loaders and transforms.
 
-    Split one dataset into non-overlapping subsets using the validation
-    fraction and seed. Both loaders supply unscaled inputs and targets.
-    The training loader shuffles its subset, and the validation loader
-    follows a fixed order.
+    Compute the input and target mean and std from the training samples,
+    then apply those statistics to both splits. Call once per loaded dataset.
     """
     if not 0 < validation_fraction < 1:
         raise ValueError("validation_fraction must be between 0 and 1.")
 
+    # Split data into training and validation parts.
     training_fraction = 1 - validation_fraction
     generator = torch.Generator().manual_seed(split_seed)
     trn_dataset, val_dataset = random_split(
@@ -98,32 +97,13 @@ def make_training_loaders(
 
     trn_loader = DataLoader(trn_dataset, batch_size=batch_size, shuffle=True)
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
-    return trn_loader, val_loader
 
+    inp, tgt = dataset.tensors
 
-def prepare_training_data_(
-        dataset: TensorDataset,
-        *,
-        batch_size: int,
-        validation_fraction: float,
-        split_seed: int = 42,
-) -> tuple[DataLoader, DataLoader, DataTransform, DataTransform]:
-    """Standardize a loaded dataset in place and return loaders and transforms.
-
-    Compute the input and target mean and std from the training samples,
-    then apply those statistics to both splits. Call once per loaded dataset.
-    """
-    trn_loader, val_loader = make_training_loaders(
-        dataset,
-        batch_size=batch_size,
-        validation_fraction=validation_fraction,
-        split_seed=split_seed,
-    )
-    inputs, targets = dataset.tensors
-    trn_indices = torch.as_tensor(trn_loader.dataset.indices, dtype=torch.long)
-
+    # Compute mean and std from training samples only, then use them to scale both splits.
+    trn_indices = torch.as_tensor(trn_dataset.indices, dtype=torch.long)
     inp_transform = DataTransform()
     tgt_transform = DataTransform()
-    inp_transform.standardize_(inputs, training_indices=trn_indices)
-    tgt_transform.standardize_(targets, training_indices=trn_indices)
+    inp_transform.standardize_(inp, training_indices=trn_indices)
+    tgt_transform.standardize_(tgt, training_indices=trn_indices)
     return trn_loader, val_loader, inp_transform, tgt_transform
