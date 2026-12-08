@@ -1,5 +1,6 @@
 """Load paired NumPy archives and build PyTorch data loaders."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,16 @@ from torch.utils.data import DataLoader, TensorDataset, random_split
 
 from .preprocessing import ArchiveFormat, TrainingFormat, ARCHIVE_FORMATS
 from .preprocessing import DataTransform
+
+
+@dataclass(frozen=True)
+class TrainingData:
+    """Training and validation loaders with the transforms used to prepare their data."""
+
+    training_loader: DataLoader
+    validation_loader: DataLoader
+    input_transform: DataTransform
+    target_transform: DataTransform
 
 
 def load_dataset(
@@ -83,7 +94,7 @@ def prepare_training_data_(
         training_format: TrainingFormat | None = None,
         target_factor: Tensor | ArrayLike = 1.0,
         split_seed: int = 42,
-) -> tuple[DataLoader, DataLoader, DataTransform, DataTransform]:
+) -> TrainingData:
     """Split and standardize a dataset in place, return loaders and transforms.
 
     Use the same archive_format as in load_dataset(). Apply target_factor and
@@ -122,4 +133,9 @@ def prepare_training_data_(
     inp_transform.archive_to_training_(inp, training_indices=trn_indices)
     tgt_transform.archive_to_training_(tgt, training_indices=trn_indices)
 
-    return trn_loader, val_loader, inp_transform, tgt_transform
+    return TrainingData(
+        training_loader=trn_loader,
+        validation_loader=val_loader,
+        input_transform=inp_transform,
+        target_transform=tgt_transform,
+    )
