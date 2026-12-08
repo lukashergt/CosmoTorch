@@ -9,7 +9,7 @@ import torch
 from torch import Tensor
 from torch.utils.data import DataLoader, TensorDataset, random_split
 
-from .preprocessing import ArchiveFormat, DataTransform
+from .preprocessing import ArchiveFormat, DataTransform, TrainingFormat
 
 
 def load_dataset(
@@ -77,13 +77,15 @@ def prepare_training_data_(
         batch_size: int,
         validation_fraction: float,
         archive_format: ArchiveFormat = "log10",
+        training_format: TrainingFormat | None = None,
         target_factor: Tensor | ArrayLike = 1.0,
         split_seed: int = 42,
 ) -> tuple[DataLoader, DataLoader, DataTransform, DataTransform]:
     """Split and standardize a dataset in place, return loaders and transforms.
 
-    If supplied, multiply linear targets by target_factor or add its
-    base-10 logarithm to log10 targets.
+    Use the same archive_format as in load_dataset(). Apply target_factor and
+    convert to training_format, which defaults to archive_format.
+
     Compute the input and target mean and std from the training samples,
     then apply those statistics to both splits. Call once per loaded dataset.
     """
@@ -109,6 +111,7 @@ def prepare_training_data_(
     inp_transform = DataTransform()
     tgt_transform = DataTransform(
         archive_format=archive_format,
+        training_format=training_format,
         target_factor=target_factor,
     ).cpu()
 
