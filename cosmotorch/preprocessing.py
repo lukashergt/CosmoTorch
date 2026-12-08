@@ -15,8 +15,8 @@ class DataTransform(nn.Module):
     For cosmological parameters, the default transform just subtracts
     the training mean and divides by the training standard deviation.
 
-    For targets, archive_to_training_() applies target_factor and writes the
-    result in training_format.
+    archive_to_training_() applies target_factor and converts archive values
+    to training_format.
     For example for a TT power spectrum, this can take stored log10 C_ell
     values to log10 D_ell values for training.
     If omitted, training_format matches archive_format.
@@ -86,9 +86,9 @@ class DataTransform(nn.Module):
 
 
     @torch.no_grad()
-    def archive_to_training_(self, targets: Tensor) -> Tensor:
-        """Overwrite targets in archive format with values in training format."""
-        factor = self.target_factor.to(targets)
+    def archive_to_training_(self, values: Tensor) -> Tensor:
+        """Convert values from archive format to training format in place."""
+        factor = self.target_factor.to(values)
         uses_log10 = "log10" in (self.archive_format, self.training_format)
         valid = factor > 0 if uses_log10 else factor != 0
         if not (factor.isfinite() & valid).all():
@@ -97,24 +97,24 @@ class DataTransform(nn.Module):
 
         match self.archive_format, self.training_format:
             case "linear", "linear":
-                return targets.mul_(factor)
+                return values.mul_(factor)
             case "linear", "log10":
-                if not (targets.amin() > 0):
-                    raise ValueError("Linear targets must be positive for log10 training.")
-                targets.log10_()
-                return targets.add_(factor.log10())
+                if not (values.amin() > 0):
+                    raise ValueError("Linear values must be positive for log10 training.")
+                values.log10_()
+                return values.add_(factor.log10())
             case "log10", "linear":
-                targets.add_(factor.log10())
-                return torch.pow(10.0, targets, out=targets)
+                values.add_(factor.log10())
+                return torch.pow(10.0, values, out=values)
             case "log10", "log10":
-                return targets.add_(factor.log10())
+                return values.add_(factor.log10())
             case _:
                 raise ValueError(f"Unsupported conversion from {self.archive_format!r} "
                                  f"to {self.training_format!r}.")
 
-    def training_to_linear(self, targets: Tensor) -> Tensor:
-        """Undo standardization and return targets in linear units."""
-        values = targets * self.std + self.mean
+    def training_to_linear(self, values: Tensor) -> Tensor:
+        """Undo standardization and return values in linear units."""
+        values = values * self.std + self.mean
         match self.training_format:
             case "linear":
                 return values
