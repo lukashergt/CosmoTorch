@@ -1,7 +1,9 @@
-from typing import Self
+from typing import Literal, Self
 
 import torch
 from torch import Tensor, nn
+
+ArchiveFormat = Literal["linear", "log10"]
 
 
 class StandardScaler(nn.Module):
