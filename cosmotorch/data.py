@@ -3,8 +3,10 @@
 from pathlib import Path
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 import torch
+from torch import Tensor
 from torch.utils.data import DataLoader, TensorDataset, random_split
 
 from .preprocessing import ArchiveFormat, DataTransform
@@ -62,7 +64,7 @@ def make_dataloader(
     """Return a loader over the full dataset, along with its mode grid.
 
     The loader supplies unscaled inputs and targets. With shuffling
-    disabled, it follows archive row order.
+    disabled, it follows the sample order in the archive.
     """
     dataset, modes = load_dataset(directory, prefix, archive_format=archive_format, dtype=dtype)
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=shuffle)
@@ -74,10 +76,14 @@ def prepare_training_data_(
         *,
         batch_size: int,
         validation_fraction: float,
+        archive_format: ArchiveFormat = "log10",
+        target_factor: Tensor | ArrayLike = 1.0,
         split_seed: int = 42,
 ) -> tuple[DataLoader, DataLoader, DataTransform, DataTransform]:
-    """Split and standardize a dataset in place, then return loaders and transforms.
+    """Split and standardize a dataset in place, return loaders and transforms.
 
+    If supplied, multiply linear targets by target_factor or add its
+    base-10 logarithm to log10 targets.
     Compute the input and target mean and std from the training samples,
     then apply those statistics to both splits. Call once per loaded dataset.
     """
@@ -100,10 +106,18 @@ def prepare_training_data_(
 
     inp, tgt = dataset.tensors
 
+    inp_transform = DataTransform()
+    tgt_transform = DataTransform(
+        archive_format=archive_format,
+        target_factor=target_factor,
+    ).cpu()
+
+    # Transform archive targets to the training format.
+    tgt_transform.archive_to_training_(tgt)
+
     # Compute mean and std from training samples only, then use them to scale both splits.
     trn_indices = torch.as_tensor(trn_dataset.indices, dtype=torch.long)
-    inp_transform = DataTransform()
-    tgt_transform = DataTransform()
     inp_transform.standardize_(inp, training_indices=trn_indices)
     tgt_transform.standardize_(tgt, training_indices=trn_indices)
+
     return trn_loader, val_loader, inp_transform, tgt_transform

@@ -1,5 +1,7 @@
 from typing import Literal
 
+from numpy.typing import ArrayLike
+
 import torch
 from torch import Tensor, nn
 
@@ -7,21 +9,43 @@ ArchiveFormat = Literal["linear", "log10"]
 
 
 class DataTransform(nn.Module):
-    """Apply fixed standardization statistics fitted to training data."""
+    """Prepare values for training.
 
-    def __init__(self, mean: Tensor | float = 0.0, std: Tensor | float = 1.0):
+    For cosmological parameters, the default transform just subtracts
+    the training mean and divides by the training standard deviation.
+
+    set_mean_std_from_data() computes the mean and std from training
+    samples in the training format. They start at zero and one.
+    """
+
+    def __init__(
+            self,
+            *,
+            archive_format: ArchiveFormat = "linear",
+            mean: Tensor | float = 0.0,
+            std: Tensor | float = 1.0,
+            target_factor: Tensor | ArrayLike = 1.0,
+    ):
         super().__init__()
-        mean = torch.as_tensor(mean)
-        std = torch.as_tensor(std)
+        mean = torch.as_tensor(mean).detach().clone()
+        std = torch.as_tensor(std).detach().clone()
+        target_factor = torch.as_tensor(target_factor).detach().clone()
+
+        if archive_format not in ("linear", "log10"):
+            raise ValueError("archive_format must be 'linear' or 'log10'.")
         if mean.shape != std.shape:
             raise ValueError("mean and std must have the same shape.")
-        if not mean.isfinite().all() or not std.isfinite().all():
-            raise ValueError("mean and std must be finite.")
-        if (std <= 0).any():
-            raise ValueError("std must be positive for every feature.")
+        if not (mean.isfinite() & std.isfinite() & (std > 0)).all():
+            raise ValueError("mean must be finite and std must be finite and positive.")
+        valid = target_factor > 0 if archive_format == "log10" else target_factor != 0
+        if not (target_factor.isfinite() & valid).all():
+            raise ValueError("target_factor must be finite and nonzero, "
+                             "and positive for log10 targets.")
 
-        self.register_buffer("mean", mean.detach().clone())
-        self.register_buffer("std", std.detach().clone())
+        self.archive_format = archive_format
+        self.register_buffer("mean", mean)
+        self.register_buffer("std", std)
+        self.register_buffer("target_factor", target_factor)
 
     @torch.no_grad()
     def set_mean_std_from_data(self, values: Tensor, training_indices: Tensor) -> None:
@@ -56,3 +80,15 @@ class DataTransform(nn.Module):
     def inverse(self, x: Tensor) -> Tensor:
         """Convert standardized values back to their original scale."""
         return x * self.std + self.mean
+
+    @torch.no_grad()
+    def archive_to_training_(self, targets: Tensor) -> Tensor:
+        """Overwrite targets in archive format with values in training format."""
+        factor = self.target_factor.to(targets)
+        valid = factor > 0 if self.archive_format == "log10" else factor != 0
+        if not (factor.isfinite() & valid).all():
+            raise ValueError("target_factor must be finite and nonzero, "
+                             "and positive for log10 targets.")
+        if self.archive_format == "log10":
+            return targets.add_(factor.log10())
+        return targets.mul_(factor)
