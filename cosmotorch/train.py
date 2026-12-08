@@ -9,7 +9,6 @@ from torch.optim import Optimizer
 from torch.utils.data import DataLoader
 
 from .evaluate import evaluate_loss
-from .preprocessing import DataTransform
 
 ValidationSummary = Mapping[str, float | Tensor]
 
@@ -42,8 +41,6 @@ def train(
         network: nn.Module,
         training_loader: DataLoader,
         validation_loader: DataLoader,
-        input_scaler: DataTransform,
-        target_scaler: DataTransform,
         *,
         optimizer: Optimizer,
         loss_func: Callable[[Tensor, Tensor], Tensor],
@@ -55,10 +52,8 @@ def train(
 ) -> TrainingHistory:
     """Train and return the cumulative histories.
 
-    Both loaders supply unscaled inputs and targets. The network receives
-    scaled inputs and predicts in the scaled target space. Both scalers
-    are fitted on training data and placed on the chosen device. Move the
-    network to that device before creating the optimizer.
+    Both loaders supply standardized inputs and targets. Move the network
+    to the chosen device before creating the optimizer.
 
     Each epoch records sample-weighted means of batch losses computed with
     the supplied scalar loss function. Pass the history from a previous call
@@ -89,8 +84,6 @@ def train(
         trn_loss = train_one_epoch(
             network,
             training_loader,
-            input_scaler,
-            target_scaler,
             optimizer=optimizer,
             loss_func=loss_func,
             device=device,
@@ -98,8 +91,6 @@ def train(
         val_loss = evaluate_loss(
             network,
             validation_loader,
-            input_scaler,
-            target_scaler,
             loss_func=loss_func,
             device=device,
         )
@@ -127,8 +118,6 @@ def train(
 def train_one_epoch(
         network: nn.Module,
         training_loader: DataLoader,
-        input_scaler: DataTransform,
-        target_scaler: DataTransform,
         *,
         optimizer: Optimizer,
         loss_func: Callable[[Tensor, Tensor], Tensor],
@@ -136,9 +125,7 @@ def train_one_epoch(
 ) -> float:
     """Train for one epoch, updating the network weights after each batch.
 
-    Scale each batch of inputs and targets using statistics fitted on the
-    training data. The network receives scaled inputs and predicts in the
-    scaled target space.
+    The loader supplies standardized inputs and targets.
 
     Return the sample-weighted mean of the batch losses measured before
     their respective optimizer updates.
@@ -149,14 +136,14 @@ def train_one_epoch(
 
     for inp, tgt in training_loader:
         optimizer.zero_grad()
-        inp_scaled = input_scaler(inp.to(device))
-        tgt_scaled = target_scaler(tgt.to(device))
-        prediction = network(inp_scaled)
-        if prediction.shape != tgt_scaled.shape:
-            raise ValueError(f"Prediction shape {tuple(prediction.shape)} must"
-                             f"match target shape {tuple(tgt_scaled.shape)}.")
+        inp = inp.to(device)
+        tgt = tgt.to(device)
+        prediction = network(inp)
+        if prediction.shape != tgt.shape:
+            raise ValueError(f"Prediction shape {tuple(prediction.shape)} must "
+                             f"match target shape {tuple(tgt.shape)}.")
 
-        batch_loss = loss_func(prediction, tgt_scaled)
+        batch_loss = loss_func(prediction, tgt)
         batch_loss.backward()
         optimizer.step()
 
