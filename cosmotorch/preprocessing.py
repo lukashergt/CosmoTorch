@@ -84,12 +84,6 @@ class DataTransform(nn.Module):
             self.set_mean_std_from_data(values, training_indices)
         return values.sub_(self.mean).div_(self.std)
 
-    def forward(self, x: Tensor) -> Tensor:
-        return (x - self.mean) / self.std
-
-    def inverse(self, x: Tensor) -> Tensor:
-        """Convert standardized values back to their original scale."""
-        return x * self.std + self.mean
 
     @torch.no_grad()
     def archive_to_training_(self, targets: Tensor) -> Tensor:
@@ -117,3 +111,14 @@ class DataTransform(nn.Module):
             case _:
                 raise ValueError(f"Unsupported conversion from {self.archive_format!r} "
                                  f"to {self.training_format!r}.")
+
+    def training_to_linear(self, targets: Tensor) -> Tensor:
+        """Undo standardization and return targets in linear units."""
+        values = targets * self.std + self.mean
+        match self.training_format:
+            case "linear":
+                return values
+            case "log10":
+                return 10.0 ** values
+            case _:
+                raise ValueError(f"Unsupported training format {self.training_format!r}.")
