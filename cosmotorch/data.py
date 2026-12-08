@@ -70,16 +70,13 @@ def make_dataloader(
 
 
 def make_training_loaders(
-        directory: str | Path,
-        prefix: str,
+        dataset: TensorDataset,
         *,
         batch_size: int,
         validation_fraction: float,
         split_seed: int = 42,
-        archive_format: ArchiveFormat = "log10",
-        dtype: torch.dtype = torch.float32,
-) -> tuple[DataLoader, DataLoader, np.ndarray]:
-    """Return training and validation loaders and their shared mode grid.
+) -> tuple[DataLoader, DataLoader]:
+    """Split a loaded dataset and return training and validation loaders.
 
     Split one dataset into non-overlapping subsets using the validation
     fraction and seed. Both loaders supply unscaled inputs and targets.
@@ -90,7 +87,6 @@ def make_training_loaders(
         raise ValueError("validation_fraction must be between 0 and 1.")
 
     training_fraction = 1 - validation_fraction
-    dataset, modes = load_dataset(directory, prefix, archive_format=archive_format, dtype=dtype)
     generator = torch.Generator().manual_seed(split_seed)
     trn_dataset, val_dataset = random_split(
         dataset,
@@ -102,4 +98,4 @@ def make_training_loaders(
 
     trn_loader = DataLoader(trn_dataset, batch_size=batch_size, shuffle=True)
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
-    return trn_loader, val_loader, modes
+    return trn_loader, val_loader
