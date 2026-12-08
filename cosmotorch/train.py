@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from typing import Protocol
 
 import torch
 from torch import Tensor, nn
@@ -11,6 +12,19 @@ from torch.utils.data import DataLoader
 from .evaluate import evaluate_loss
 
 ValidationSummary = Mapping[str, float | Tensor]
+
+
+class SummaryFunc(Protocol):
+    """Compute a summary from the network and validation loader."""
+
+    def __call__(
+            self,
+            network: nn.Module,
+            validation_loader: DataLoader,
+            /,
+            *,
+            device: str | torch.device,
+    ) -> ValidationSummary: ...
 
 
 @dataclass(frozen=True)
@@ -46,7 +60,7 @@ def train(
         loss_func: Callable[[Tensor, Tensor], Tensor],
         n_epochs: int,
         history: TrainingHistory | None = None,
-        summary_func: Callable[[nn.Module], ValidationSummary] | None = None,
+        summary_func: SummaryFunc | None = None,
         summary_interval: int | None = None,
         device: str | torch.device = "cpu",
 ) -> TrainingHistory:
@@ -59,9 +73,10 @@ def train(
     the supplied scalar loss function. Pass the history from a previous call
     to append to it in place while continuing with the network and optimizer.
 
-    If supplied, run summary_func in eval mode without gradients
-    every summary_interval epochs (counted across calls), or at the end
-    of each call by default. Store results by epoch, with tensors on CPU.
+    If supplied, call `summary_func` with the network, validation loader, and
+    device in eval mode without gradients. Run it every `summary_interval`
+    epochs (counted across calls), or at the end of each call by default.
+    Store results by epoch, with tensors on CPU.
     """
     if n_epochs <= 0:
         raise ValueError("n_epochs must be positive.")
@@ -104,7 +119,7 @@ def train(
         )
         if summary_func is not None and epoch in summary_epochs:
             with torch.no_grad():
-                summary = summary_func(network)
+                summary = summary_func(network, validation_loader, device=device)
             history.validation_summaries[epoch] = {
                 name: (value.detach().to(device="cpu", copy=True)
                        if isinstance(value, Tensor) else value)
