@@ -9,7 +9,8 @@ import torch
 from torch import Tensor
 from torch.utils.data import DataLoader, TensorDataset, random_split
 
-from .preprocessing import ArchiveFormat, DataTransform, TrainingFormat
+from .preprocessing import ArchiveFormat, TrainingFormat, ARCHIVE_FORMATS
+from .preprocessing import DataTransform
 
 
 def load_dataset(
@@ -26,8 +27,10 @@ def load_dataset(
     targets or ``{prefix}_power.npz`` for linear targets. Each dataset item
     contains the unscaled inputs and targets for one sample.
     """
-    if archive_format not in ("log10", "linear"):
-        raise ValueError("archive_format must be 'linear' or 'log10'.")
+    if archive_format not in ARCHIVE_FORMATS:
+        raise ValueError(f"archive_format must be one of {ARCHIVE_FORMATS}, "
+                         f"got {archive_format!r}.")
+
     directory = Path(directory)
     suffix = "logpower" if archive_format == "log10" else "power"
 
@@ -108,19 +111,15 @@ def prepare_training_data_(
 
     inp, tgt = dataset.tensors
 
+    # Use the training samples to standardize both splits.
+    trn_indices = torch.as_tensor(trn_dataset.indices, dtype=torch.long)
     inp_transform = DataTransform()
     tgt_transform = DataTransform(
-        archive_format=archive_format,
-        training_format=training_format,
-        target_factor=target_factor,
+        archive_format=archive_format,    # e.g. when stored as log-power
+        training_format=training_format,  # e.g. for training on log-power
+        target_factor=target_factor,      # e.g. for ell-factor conversion
     ).cpu()
-
-    # Transform archive targets to the training format.
-    tgt_transform.archive_to_training_(tgt)
-
-    # Compute mean and std from training samples only, then use them to scale both splits.
-    trn_indices = torch.as_tensor(trn_dataset.indices, dtype=torch.long)
-    inp_transform.standardize_(inp, training_indices=trn_indices)
-    tgt_transform.standardize_(tgt, training_indices=trn_indices)
+    inp_transform.archive_to_training_(inp, training_indices=trn_indices)
+    tgt_transform.archive_to_training_(tgt, training_indices=trn_indices)
 
     return trn_loader, val_loader, inp_transform, tgt_transform

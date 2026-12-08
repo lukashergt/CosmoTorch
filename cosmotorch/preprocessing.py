@@ -1,12 +1,14 @@
-from typing import Literal
+import typing
 
 from numpy.typing import ArrayLike
 
 import torch
 from torch import Tensor, nn
 
-ArchiveFormat = Literal["linear", "log10"]
-TrainingFormat = Literal["linear", "log10"]
+ArchiveFormat = typing.Literal["linear", "log10"]
+TrainingFormat = typing.Literal["linear", "log10"]
+ARCHIVE_FORMATS = typing.get_args(ArchiveFormat)
+TRAINING_FORMATS = typing.get_args(TrainingFormat)
 
 
 class DataTransform(nn.Module):
@@ -15,14 +17,10 @@ class DataTransform(nn.Module):
     For cosmological parameters, the default transform just subtracts
     the training mean and divides by the training standard deviation.
 
-    archive_to_training_() applies target_factor and converts archive values
-    to training_format.
-    For example for a TT power spectrum, this can take stored log10 C_ell
-    values to log10 D_ell values for training.
+    archive_to_training_() applies target_factor, converts archive values
+    to training_format, and standardizes them. For a TT power spectrum,
+    this can convert stored log10 C_ell to log10 D_ell before standardization.
     If omitted, training_format matches archive_format.
-
-    set_mean_std_from_data() computes the mean and std from training
-    samples in the training format. They start at zero and one.
     """
 
     def __init__(
@@ -35,8 +33,15 @@ class DataTransform(nn.Module):
             target_factor: Tensor | ArrayLike = 1.0,
     ):
         super().__init__()
+        if archive_format not in ARCHIVE_FORMATS:
+            raise ValueError(f"archive_format must be one of {ARCHIVE_FORMATS}, "
+                             f"got {archive_format!r}.")
         if training_format is None:
             training_format = archive_format
+        if training_format not in TRAINING_FORMATS:
+            raise ValueError(f"training_format must be one of {TRAINING_FORMATS}, "
+                             f"got {training_format!r}.")
+
         mean = torch.as_tensor(mean).detach().clone()
         std = torch.as_tensor(std).detach().clone()
         target_factor = torch.as_tensor(target_factor).detach().clone()
@@ -58,7 +63,7 @@ class DataTransform(nn.Module):
         self.register_buffer("target_factor", target_factor)
 
     @torch.no_grad()
-    def set_mean_std_from_data(self, values: Tensor, training_indices: Tensor) -> None:
+    def _set_mean_std_from_data(self, values: Tensor, training_indices: Tensor) -> None:
         """Store the mean and std across the selected training samples.
 
         Compute the mean and std across all training samples, but only one
@@ -74,20 +79,18 @@ class DataTransform(nn.Module):
         self.mean, self.std = mean, std
 
     @torch.no_grad()
-    def standardize_(self, values: Tensor, *, training_indices: Tensor | None = None) -> Tensor:
-        """Standardize all supplied samples in place.
+    def archive_to_training_(
+            self,
+            values: Tensor,
+            *,
+            training_indices: Tensor | None = None,
+    ) -> Tensor:
+        """Convert and standardize archive values in place.
 
-        If given, use training_indices to compute and store the mean and std
-        first. Otherwise, use the stored mean and std.
+        If training_indices is given, compute and store the mean and std
+        from those samples after conversion from archived to training format.
+        Otherwise, use the stored statistics.
         """
-        if training_indices is not None:
-            self.set_mean_std_from_data(values, training_indices)
-        return values.sub_(self.mean).div_(self.std)
-
-
-    @torch.no_grad()
-    def archive_to_training_(self, values: Tensor) -> Tensor:
-        """Convert values from archive format to training format in place."""
         factor = self.target_factor.to(values)
         uses_log10 = "log10" in (self.archive_format, self.training_format)
         valid = factor > 0 if uses_log10 else factor != 0
@@ -95,22 +98,30 @@ class DataTransform(nn.Module):
             raise ValueError("target_factor must be finite and nonzero, "
                              "and positive when either format is log10.")
 
+        # Apply `factor` and transform to training format.
         match self.archive_format, self.training_format:
             case "linear", "linear":
-                return values.mul_(factor)
+                values.mul_(factor)
             case "linear", "log10":
                 if not (values.amin() > 0):
                     raise ValueError("Linear values must be positive for log10 training.")
                 values.log10_()
-                return values.add_(factor.log10())
+                values.add_(factor.log10())
             case "log10", "linear":
                 values.add_(factor.log10())
-                return torch.pow(10.0, values, out=values)
+                torch.pow(10.0, values, out=values)
             case "log10", "log10":
-                return values.add_(factor.log10())
+                values.add_(factor.log10())
             case _:
                 raise ValueError(f"Unsupported conversion from {self.archive_format!r} "
                                  f"to {self.training_format!r}.")
+
+        # Standardize with mean and std.
+        if training_indices is not None:
+            self._set_mean_std_from_data(values, training_indices)
+        values.sub_(self.mean).div_(self.std)
+
+        return values
 
     def training_to_linear(self, values: Tensor) -> Tensor:
         """Undo standardization and return values in linear units."""
